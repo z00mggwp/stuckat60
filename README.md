@@ -16,6 +16,13 @@ If only the setting is wrong, one button fixes it. The old rate comes back after
 
 Windows may warn you about an unknown publisher, because the file is not signed. You can [build it yourself](#build-it) with one command.
 
+With [Scoop](https://scoop.sh):
+
+```
+scoop bucket add z00 https://github.com/z00mggwp/scoop-bucket
+scoop install z00/stuckat60
+```
+
 ## How it knows
 
 Every monitor sends a description of itself through the cable, the EDID. It lists the resolutions and rates of the input in use. stuckat60 compares three things: that list, what Windows offers, and what is switched on.
