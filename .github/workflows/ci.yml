@@ -19,7 +19,7 @@ jobs:
         run: '%CSC% /nologo /out:tests.exe tests\Tests.cs src\Edid.cs src\Diagnosis.cs && tests.exe'
       - name: The monitor of this computer
         shell: cmd
-        run: '%CSC% /nologo /r:System.Management.dll /out:here.exe tests\Here.cs src\Displays.cs src\Edid.cs src\Diagnosis.cs && here.exe'
+        run: '%CSC% /nologo /r:System.Management.dll /out:here.exe tests\Here.cs src\Displays.cs src\Edid.cs src\Diagnosis.cs && here.exe --switch'
       - name: Build
         shell: cmd
         run: build.cmd
