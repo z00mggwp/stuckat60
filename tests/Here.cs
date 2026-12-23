@@ -7,7 +7,10 @@ static class Here
 {
     static int Main()
     {
+        Console.WriteLine("Sizes: " + Displays.Sizes());
+        if (Displays.Sizes() != "72, 64, 84, 420, 220") return 1;
         var all = Displays.Read();
+        Console.WriteLine(all.Count + " monitors");
         foreach (var d in all)
         {
             var x = Doctor.Examine(d);

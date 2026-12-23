@@ -38,7 +38,8 @@ namespace StuckAt60
                 var p = path[i];
                 var source = new SourceName { Type = 1, Size = Marshal.SizeOf(typeof(SourceName)), Adapter = p.SourceAdapter, Id = p.SourceId };
                 var target = new TargetName { Type = 2, Size = Marshal.SizeOf(typeof(TargetName)), Adapter = p.TargetAdapter, Id = p.TargetId };
-                if (DisplayConfigGetDeviceInfo(ref source) != 0) continue;
+                error = DisplayConfigGetDeviceInfo(ref source);
+                if (error != 0) throw new System.ComponentModel.Win32Exception(error);
                 bool named = DisplayConfigGetDeviceInfo(ref target) == 0;
                 var d = new Display { Device = source.Device, Plug = PlugOf(p.Technology), Name = named ? target.Name : "" };
                 var now = NewDevMode();
@@ -130,29 +131,34 @@ namespace StuckAt60
             if (result != 0) throw new InvalidOperationException("Windows refused this rate (code " + result + ").");
         }
 
+        /// <summary>The sizes that Windows expects: 72, 64, 84, 420, 220.</summary>
+        public static string Sizes()
+        {
+            return string.Join(", ", new[] { typeof(PathInfo), typeof(ModeInfo), typeof(SourceName), typeof(TargetName), typeof(DevMode) }.Select(t => Marshal.SizeOf(t)));
+        }
+
         static DevMode NewDevMode() { return new DevMode { Size = (short)Marshal.SizeOf(typeof(DevMode)) }; }
 
-        [StructLayout(LayoutKind.Sequential)]
+        [StructLayout(LayoutKind.Sequential, Pack = 4)]
         struct PathInfo
         {
             public long SourceAdapter; public uint SourceId, SourceMode, SourceStatus;
-            // The next adapter starts at 20, a long would be moved to 24
-            public uint TargetAdapterLow; public int TargetAdapterHigh; public uint TargetId, TargetMode, Technology, Rotation, Scaling, RateAbove, RateBelow, ScanLine;
+            public long TargetAdapter; public uint TargetId, TargetMode, Technology, Rotation, Scaling, RateAbove, RateBelow, ScanLine;
             public int Available; public uint TargetStatus, Flags;
-            public long TargetAdapter { get { return (long)TargetAdapterHigh << 32 | TargetAdapterLow; } }
         }
 
         [StructLayout(LayoutKind.Sequential, Size = 64)]
         struct ModeInfo { public uint Type; }
 
-        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        // Pack = 4: otherwise the size is rounded up because of the long, and Windows does not accept it
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode, Pack = 4)]
         struct SourceName
         {
             public int Type, Size; public long Adapter; public uint Id;
             [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Device;
         }
 
-        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode, Pack = 4)]
         struct TargetName
         {
             public int Type, Size; public long Adapter; public uint Id, Flags, Technology; public ushort Maker, Product; public uint Connector;
