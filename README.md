@@ -1,3 +1,5 @@
+> **Note:** This project is no longer actively developed. The code and releases stay available.
+
 # stuckat60
 
 You bought a 144 Hz monitor. Is it running at 60?
