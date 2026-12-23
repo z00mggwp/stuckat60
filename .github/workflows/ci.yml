@@ -1,6 +1,14 @@
 name: CI
 on: [push, pull_request]
 jobs:
+  tests:
+    name: Tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: cmd
+        run: |
+          C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /out:tests.exe tests\Tests.cs src\Edid.cs src\Diagnosis.cs && tests.exe
   monitors:
     name: Compare with edid-decode
     runs-on: windows-latest

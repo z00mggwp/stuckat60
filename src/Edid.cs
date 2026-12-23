@@ -86,7 +86,41 @@ namespace StuckAt60
                 }
                 else if (d[i + 3] == 0xFA)
                     for (int k = i + 5; k < i + 17; k += 2) AddStandard(d[k], d[k + 1], true);
+                else if (d[i + 3] == 0xF7)
+                    for (int k = 0; k < Established3.Length; k++)
+                    {
+                        if ((d[i + 6 + k / 8] >> (7 - k % 8) & 1) != 0) AddText(Established3[k], "established III");
+                    }
+                else if (d[i + 3] == 0xF8)
+                    for (int k = i + 6; k < i + 18; k += 3) AddCvt(d[k], d[k + 1], d[k + 2]);
             }
+        }
+
+        static readonly string[] Established3 = {
+            "640x350@85", "640x400@85", "720x400@85", "640x480@85", "848x480@60", "800x600@85", "1024x768@85", "1152x864@75",
+            "1280x768@60", "1280x768@60", "1280x768@75", "1280x768@85", "1280x960@60", "1280x960@85", "1280x1024@60", "1280x1024@85",
+            "1360x768@60", "1440x900@60", "1440x900@60", "1440x900@75", "1440x900@85", "1400x1050@60", "1400x1050@60", "1400x1050@75",
+            "1400x1050@85", "1680x1050@60", "1680x1050@60", "1680x1050@75", "1680x1050@85", "1600x1200@60", "1600x1200@65", "1600x1200@70",
+            "1600x1200@75", "1600x1200@85", "1792x1344@60", "1792x1344@75", "1856x1392@60", "1856x1392@75", "1920x1200@60", "1920x1200@60",
+            "1920x1200@75", "1920x1200@85", "1920x1440@60", "1920x1440@75" };
+
+        // The numbers 1 to 80 of the VESA list
+        static readonly string[] Dmt = (
+            "640x350@85 640x400@85 720x400@85 640x480@60 640x480@72 640x480@75 640x480@85 800x600@56 800x600@60 800x600@72 800x600@75 800x600@85 800x600@120 " +
+            "848x480@60 1024x768i@87 1024x768@60 1024x768@70 1024x768@75 1024x768@85 1024x768@120 1152x864@75 1280x768@60 1280x768@60 1280x768@75 1280x768@85 1280x768@120 " +
+            "1280x800@60 1280x800@60 1280x800@75 1280x800@85 1280x800@120 1280x960@60 1280x960@85 1280x960@120 1280x1024@60 1280x1024@75 1280x1024@85 1280x1024@120 " +
+            "1360x768@60 1360x768@120 1400x1050@60 1400x1050@60 1400x1050@75 1400x1050@85 1400x1050@120 1440x900@60 1440x900@60 1440x900@75 1440x900@85 1440x900@120 " +
+            "1600x1200@60 1600x1200@65 1600x1200@70 1600x1200@75 1600x1200@85 1600x1200@120 1680x1050@60 1680x1050@60 1680x1050@75 1680x1050@85 1680x1050@120 " +
+            "1792x1344@60 1792x1344@75 1792x1344@120 1856x1392@60 1856x1392@75 1856x1392@120 1920x1200@60 1920x1200@60 1920x1200@75 1920x1200@85 1920x1200@120 " +
+            "1920x1440@60 1920x1440@75 1920x1440@120 2560x1600@60 2560x1600@60 2560x1600@75 2560x1600@85 2560x1600@120").Split(' ');
+
+        void AddCvt(byte a, byte b, byte c)
+        {
+            if (a == 0 && b == 0) return;
+            int h = ((a | (b & 0xF0) << 4) + 1) * 2, shape = b >> 2 & 3;
+            int w = (shape == 0 ? h * 4 / 3 : shape == 1 ? h * 16 / 9 : shape == 2 ? h * 16 / 10 : h * 15 / 9) / 8 * 8;
+            int[] rates = { 60, 85, 75, 60, 50 };
+            for (int k = 0; k < 5; k++) if ((c >> k & 1) != 0) Modes.Add(new Mode { Width = w, Height = h, Hz = rates[k], Source = "CVT" });
         }
 
         void AddText(string text, string source)
@@ -97,11 +131,13 @@ namespace StuckAt60
 
         void AddStandard(byte a, byte b, bool sixteenByTen)
         {
-            if (a == 1 && b == 1 || a == 0) return;
+            if (a <= 1) return; // unused
             int w = (a + 31) * 8, ratio = b >> 6;
             int h = ratio == 0 ? (sixteenByTen ? w * 10 / 16 : w) : ratio == 1 ? w * 3 / 4 : ratio == 2 ? w * 4 / 5 : w * 9 / 16;
             if (w == 1360 && h == 765) h = 768;
-            Modes.Add(new Mode { Width = w, Height = h, Hz = (b & 63) + 60, Source = "standard" });
+            int hz = (b & 63) + 60;
+            if (w == 1024 && h == 768 && hz == 72) hz = 70; // the standard gives this code to the mode with 70 Hz
+            Modes.Add(new Mode { Width = w, Height = h, Hz = hz, Source = "standard" });
         }
 
         void AddDetailed(byte[] d, int i, string source)
@@ -130,13 +166,14 @@ namespace StuckAt60
                     if (i + n >= s + 127) break;
                     if (tag == 2) for (int k = 1; k <= n; k++) AddVic(d[i + k] >= 129 && d[i + k] <= 192 ? d[i + k] & 127 : d[i + k]);
                     else if (tag == 3 && n >= 5 && d[i + 1] == 0x03 && d[i + 2] == 0x0C && d[i + 3] == 0) ReadHdmi(d, i, n);
-                    else if (tag == 3 && n >= 7 && d[i + 1] == 0xD8 && d[i + 2] == 0x5D && d[i + 3] == 0xC4) ReadHdmiForum(d, i + 4);
-                    else if (tag == 7 && n >= 5 && d[i + 1] == 0x79) ReadHdmiForum(d, i + 4);
+                    else if (tag == 3 && n >= 5 && d[i + 1] == 0xD8 && d[i + 2] == 0x5D && d[i + 3] == 0xC4) ReadHdmiForum(d, i + 4, n >= 7);
+                    else if (tag == 7 && n >= 5 && d[i + 1] == 0x79) ReadHdmiForum(d, i + 4, n >= 7);
                     else if (tag == 7 && n >= 2 && d[i + 1] == 14) for (int k = 2; k <= n; k++) AddVic(d[i + k]); // only in YCbCr 4:2:0
                     else if (tag == 7 && n >= 21 && d[i + 1] == 34) AddTiming(d, i + 3, 1000, "CTA DisplayID VII");
                 }
             if (details >= 4)
-                for (int i = s + details; i + 18 <= s + 127 && (d[i] != 0 || d[i + 1] != 0); i += 18) AddDetailed(d, i, "CTA detailed");
+                for (int i = s + details; i + 18 <= s + 127; i += 18)
+                    if (d[i] != 0 || d[i + 1] != 0) AddDetailed(d, i, "CTA detailed");
         }
 
         void ReadHdmi(byte[] d, int i, int n)
@@ -155,10 +192,11 @@ namespace StuckAt60
         }
 
         // p is where the version of the block is
-        void ReadHdmiForum(byte[] d, int p)
+        void ReadHdmiForum(byte[] d, int p, bool hasRate)
         {
             IsHdmi = true;
             MaxTmds = Math.Max(MaxTmds, d[p + 1] * 5);
+            if (!hasRate) return;
             int[] rates = { 0, 9, 18, 24, 32, 40, 48 };
             int rate = d[p + 3] >> 4;
             MaxFrl = rate < rates.Length ? rates[rate] : 48;
@@ -174,6 +212,10 @@ namespace StuckAt60
                 if (i + 3 + n > stop) break;
                 if (tag == 0x03) for (int k = i + 3; k + 20 <= i + 3 + n; k += 20) AddTiming(d, k, 100, "DisplayID I");
                 else if (tag == 0x22) for (int k = i + 3; k + 20 <= i + 3 + n; k += 20) AddTiming(d, k, 1000, "DisplayID VII");
+                else if (tag == 0x07) for (int k = 0; k < Math.Min(n * 8, Dmt.Length); k++)
+                    {
+                        if ((d[i + 3 + k / 8] >> (k % 8) & 1) != 0) AddText(Dmt[k], "DisplayID DMT");
+                    }
                 else if (tag == 0x24) for (int k = i + 3; k + 6 <= i + 3 + n; k += 6)
                         Modes.Add(new Mode { Width = 1 + (d[k + 1] | d[k + 2] << 8), Height = 1 + (d[k + 3] | d[k + 4] << 8), Hz = 1 + d[k + 5], Source = "DisplayID IX" });
             }
