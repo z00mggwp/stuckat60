@@ -1,0 +1,19 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  monitors:
+    name: Compare with edid-decode
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: bash
+        run: |
+          # Real monitors with the text of edid-decode, CC-BY-4.0, https://github.com/linuxhw/EDID
+          git -c core.longpaths=true clone -q --filter=blob:none --no-checkout https://github.com/linuxhw/EDID data
+          cd data && git config core.longpaths true && git sparse-checkout init --cone
+          git sparse-checkout set Digital/Dell Digital/Goldstar Digital/AOC Digital/BenQ Digital/Acer Digital/MSI Digital/Philips Digital/Gigabyte Digital/ASUS "Digital/Ancor Communications" Digital/Sony Digital/Samsung
+          git checkout -q 9c0c1bffc9c0f1cb2044115149a5ecb1652803f8
+          ls Digital; find Digital -type f | wc -l
+      - shell: cmd
+        run: |
+          C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /out:referee.exe tests\Referee.cs src\Edid.cs && referee.exe data
