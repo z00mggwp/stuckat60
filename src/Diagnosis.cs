@@ -35,7 +35,9 @@ namespace StuckAt60
         /// <summary>Faster only with a smaller resolution.</summary>
         OnlySmaller,
         /// <summary>The monitor could not be asked.</summary>
-        Silent
+        Silent,
+        /// <summary>No real monitor: remote desktop, a virtual machine, a streaming program.</summary>
+        Virtual
     }
 
     public class Diagnosis
@@ -103,6 +105,28 @@ namespace StuckAt60
                 if (s.Duplicated) d.Steps.Add("The picture is duplicated on another monitor. Both then share one rate. Choose \"Extend\" with Win+P first.");
                 d.Steps.Add("Press the button below, or open Settings > System > Display > Advanced display.");
                 d.Steps.Add("In a game, look for its own refresh rate or frame limit too.");
+                return d;
+            }
+            if (s.Plug == Plug.Virtual)
+            {
+                d.Cause = Cause.Virtual;
+                d.Title = "This is not a real monitor.";
+                d.Why = "Windows draws this picture for another program, for example a remote desktop or game streaming. That program decides how fast it is.";
+                d.Steps.Add("Look for the frame rate in the settings of that program.");
+                return d;
+            }
+            if (s.Plug == Plug.BuiltIn)
+            {
+                bool slower = toldHere != null && Faster(toldHere.Hz, offered);
+                d.Cause = slower ? Cause.NotOffered : Cause.Fine;
+                d.Title = slower ? F("The screen can do {0}, Windows only offers {1}.", Hz(toldHere.Hz), Hz(offered)) : F("{0} is all this screen has.", Hz(s.Hz));
+                d.Why = slower ? "There is no cable to blame in a laptop. The driver or a power setting holds the rate back." : "Neither the screen nor Windows knows a faster mode.";
+                if (slower)
+                {
+                    d.Steps.Add("Plug in the charger and look again. Many laptops slow the screen down on battery.");
+                    d.Steps.Add("Look into the maker's own program (Armoury Crate, Vantage, Omen Hub and so on) for the screen or power mode.");
+                    d.Steps.Add("Install the graphics driver from the maker of the laptop.");
+                }
                 return d;
             }
             if (s.Edid == null)

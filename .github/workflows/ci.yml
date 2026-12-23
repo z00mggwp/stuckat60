@@ -1,14 +1,39 @@
 name: CI
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+permissions:
+  contents: read
+env:
+  CSC: C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe
 jobs:
   tests:
     name: Tests
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - shell: cmd
+      - name: Rules and broken data
+        shell: cmd
+        run: '%CSC% /nologo /out:tests.exe tests\Tests.cs src\Edid.cs src\Diagnosis.cs && tests.exe'
+      - name: The monitor of this computer
+        shell: cmd
+        run: '%CSC% /nologo /r:System.Management.dll /out:here.exe tests\Here.cs src\Displays.cs src\Edid.cs src\Diagnosis.cs && here.exe'
+      - name: Build
+        shell: cmd
+        run: build.cmd
+      - name: Pictures of the window
+        shell: cmd
         run: |
-          C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /out:tests.exe tests\Tests.cs src\Edid.cs src\Diagnosis.cs && tests.exe
+          mkdir shots
+          for %%k in (stuck cable input fine) do start /wait build\stuckat60.exe --demo %%k --picture shots\%%k.png
+          start /wait build\stuckat60.exe --picture shots\here.png
+          dir shots\here.png shots\fine.png
+      - uses: actions/upload-artifact@v4
+        with: { name: shots, path: shots }
+      - uses: actions/upload-artifact@v4
+        with: { name: stuckat60, path: build/stuckat60.exe }
   monitors:
     name: Compare with edid-decode
     runs-on: windows-latest
@@ -21,7 +46,20 @@ jobs:
           cd data && git config core.longpaths true && git sparse-checkout init --cone
           git sparse-checkout set Digital/Dell Digital/Goldstar Digital/AOC Digital/BenQ Digital/Acer Digital/MSI Digital/Philips Digital/Gigabyte Digital/ASUS "Digital/Ancor Communications" Digital/Sony Digital/Samsung
           git checkout -q 9c0c1bffc9c0f1cb2044115149a5ecb1652803f8
-          ls Digital; find Digital -type f | wc -l
+          ls Digital
       - shell: cmd
-        run: |
-          C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /out:referee.exe tests\Referee.cs src\Edid.cs && referee.exe data
+        run: '%CSC% /nologo /out:referee.exe tests\Referee.cs src\Edid.cs && referee.exe data'
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [tests, monitors]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: stuckat60 }
+      - run: |
+          sha256sum stuckat60.exe | tee stuckat60.exe.sha256
+          gh release create "$GITHUB_REF_NAME" stuckat60.exe stuckat60.exe.sha256 -R "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

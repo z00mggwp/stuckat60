@@ -61,6 +61,11 @@ static class Tests
         d = Doctor.Examine(S(Plug.Vga, 1920, 1080, 60, null, M(1920, 1080, 60)));
         Is(Cause.Silent, d.Cause, "no EDID");
 
+        d = Doctor.Examine(S(Plug.BuiltIn, 2560, 1440, 60, E(0, 0, qhd), qhd[0]));
+        Is(Cause.NotOffered, d.Cause, "laptop screen held back");
+        Is(false, (d.Why + string.Join(" ", d.Steps)).Contains("DisplayPort"), "nothing about plugs in a laptop");
+        Is(Cause.Virtual, Doctor.Examine(S(Plug.Virtual, 1920, 1080, 60, null)).Cause, "remote desktop");
+
         var i = S(Plug.Hdmi, 1920, 1080, 60, E(0, 0, M(1920, 1080, 60)), M(1920, 1080, 60));
         i.Edid.Modes.Add(new Mode { Width = 1920, Height = 1080, Hz = 120, Interlaced = true });
         Is(Cause.Fine, Doctor.Examine(i).Cause, "interlaced modes do not count");
